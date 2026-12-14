@@ -1,0 +1,14 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.2
+pydantic-settings==2.9.1
+email-validator==2.2.0
+SQLAlchemy==2.0.41
+PyMySQL==1.1.1
+kafka-python==2.2.10
+openpyxl==3.1.5
+python-multipart==0.0.20
+google-auth==2.40.3
+google-api-python-client==2.172.0
+cryptography>=42.0.0
+pytest==8.3.5
+httpx==0.28.1

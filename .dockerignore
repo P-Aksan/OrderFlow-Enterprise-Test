@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+secrets/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+.git/
+reports/*.xlsx
+reports/*.jsonl

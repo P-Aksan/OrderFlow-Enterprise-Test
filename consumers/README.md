@@ -1,0 +1,1 @@
+The main reporting consumer lives at `backend/app/consumer.py` and is started by Docker Compose. This folder is reserved for optional independent integrations (Google Sheets, notifications, and additional consumer groups). Keep every consumer on the canonical event schema documented in `docs/ARCHITECTURE.md`.
