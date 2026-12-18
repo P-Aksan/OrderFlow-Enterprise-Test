@@ -16,7 +16,7 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import desc, func, or_
 from sqlalchemy.orm import Session
@@ -158,6 +158,15 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error. Please try again later."},
+    )
+
+
 def _serialize_order(o: models.Order, include_timeline: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     data: dict[str, Any] = {
         "order_id": o.order_id,
@@ -227,6 +236,16 @@ def _bg_send_welcome_email(email: str, name: str) -> None:
 # --------------------------------------------------
 # HEALTH CHECK
 # --------------------------------------------------
+
+
+@app.get("/")
+def root_info():
+    return {
+        "service": settings.app_name,
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
 
 
 @app.get("/api/health")

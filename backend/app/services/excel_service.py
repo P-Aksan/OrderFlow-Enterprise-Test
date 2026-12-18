@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import logging
 import os
 from pathlib import Path
+import tempfile
 from typing import Any
 
 from openpyxl import Workbook
@@ -93,7 +94,11 @@ def generate_excel_report(
 ) -> Path:
     """Build a professionally formatted Excel workbook from actual MySQL database records."""
     reports_dir = Path(settings.reports_dir)
-    reports_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        reports_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        reports_dir = Path(tempfile.gettempdir()) / "orderflow_reports"
+        reports_dir.mkdir(parents=True, exist_ok=True)
     target_path = output_path or (reports_dir / "OrderFlow_Reports.xlsx")
     tmp_path = target_path.with_suffix(".tmp.xlsx")
 

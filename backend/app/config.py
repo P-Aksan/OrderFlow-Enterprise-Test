@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     kafka_topic_orders: str = "orders"
     kafka_consumer_group: str = "orderflow-reporting-v1"
     kafka_enabled: bool = True
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,https://p-aksan.github.io"
 
     # Authentication & rate limiting
     auth_secret_key: str = ""
@@ -30,7 +30,7 @@ class Settings(BaseSettings):
 
     # Inventory & reporting
     low_stock_threshold: int = 10
-    reports_dir: str = "/app/reports"
+    reports_dir: str = "./reports"
 
     # SMTP Email
     smtp_host: str = ""
@@ -68,7 +68,11 @@ class Settings(BaseSettings):
 
     @property
     def origins(self) -> list[str]:
-        return [x.strip() for x in self.cors_origins.split(",") if x.strip()]
+        return [
+            x.strip().rstrip("/")
+            for x in self.cors_origins.split(",")
+            if x.strip()
+        ]
 
     @property
     def jwt_secret(self) -> str:

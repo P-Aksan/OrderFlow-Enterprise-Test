@@ -1105,3 +1105,16 @@ def test_messaging_timeout_retry_and_permanent_failure(test_env, monkeypatch):
     assert retry_res.status_code == 200
     assert retry_res.json()["results"]["SMS"] == "ALREADY_ACCEPTED"
     assert retry_res.json()["results"]["WHATSAPP"] == "QUEUED"
+
+
+def test_production_root_and_cors_origin_handling(test_env):
+    client, _, _ = test_env
+    root = client.get("/")
+    assert root.status_code == 200
+    assert root.json()["status"] == "ok"
+
+    from app.config import Settings
+
+    s = Settings(cors_origins="http://localhost:5173, https://p-aksan.github.io/")
+    assert s.origins == ["http://localhost:5173", "https://p-aksan.github.io"]
+    assert "*" not in s.origins

@@ -42,7 +42,13 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_URL: https://orderflow-enterprise.onrender.com
-        run: npm run build
+        run: |
+          npm run build
+          cp dist/index.html dist/404.html
+          test -f dist/products/laptop.jpg
+          test -f dist/products/smartphone.jpg
+          test -f dist/products/headphones.jpg
+          test -f dist/products/watch.jpg
 
       - name: Upload frontend
         uses: actions/upload-pages-artifact@v3

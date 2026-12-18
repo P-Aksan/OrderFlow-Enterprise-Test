@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: orderflow-enterprise-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: CORS_ORIGINS
+        value: https://p-aksan.github.io
+      - key: KAFKA_ENABLED
+        value: "false"
+      - key: GOOGLE_SHEETS_ENABLED
+        value: "false"
+      - key: AUTH_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

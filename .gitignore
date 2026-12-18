@@ -24,3 +24,6 @@ secrets/
 *.tsbuildinfo
 # Reference project
 reference/
+
+# Local SQLite database
+backend/orderflow.db

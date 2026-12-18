@@ -10,9 +10,49 @@ import type {
   Product,
 } from './types';
 
-export const API_BASE =
-  (import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ||
-  'http://localhost:8000';
+const metaEnv = (
+  import.meta as unknown as {
+    env?: { VITE_API_URL?: string; BASE_URL?: string; DEV?: boolean };
+  }
+).env;
+
+export const API_BASE = (
+  metaEnv?.VITE_API_URL?.trim() ||
+  (metaEnv?.DEV
+    ? 'http://localhost:8000'
+    : 'https://orderflow-enterprise.onrender.com')
+).replace(/\/+$/, '');
+
+export const BASE_URL = (metaEnv?.BASE_URL || '/').replace(/\/?$/, '/');
+
+export const FALLBACK_PRODUCT_IMAGE =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><rect width="320" height="200" fill="#f3f1fb"/><rect x="96" y="46" width="128" height="88" rx="12" fill="#e1daf8"/><circle cx="136" cy="78" r="10" fill="#7055c9"/><path d="M108 122l34-28 24 20 18-14 28 22H108z" fill="#7055c9"/><text x="160" y="164" font-family="sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#5b5478">OrderFlow Product</text></svg>'
+  );
+
+export function resolveAssetUrl(url?: string | null): string {
+  const raw = (url || '').trim();
+  if (!raw) return FALLBACK_PRODUCT_IMAGE;
+  if (raw.startsWith('data:')) return raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+        const cleanPath = parsed.pathname.replace(/^\/+/, '');
+        return `${BASE_URL}${cleanPath}`;
+      }
+      return raw;
+    } catch {
+      return FALLBACK_PRODUCT_IMAGE;
+    }
+  }
+  const cleanRel = raw.replace(/^\/+/, '');
+  if (BASE_URL !== '/' && raw.startsWith(BASE_URL)) {
+    return raw;
+  }
+  return `${BASE_URL}${cleanRel}`;
+}
 
 export const formatMoney = (amount: number): string =>
   new Intl.NumberFormat('en-IN', {
@@ -67,6 +107,58 @@ export function isTokenUsable(token?: string | null): boolean {
   }
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 35000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchResilient(
+  url: string,
+  init: RequestInit
+): Promise<Response> {
+  const method = (init.method || 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' || method === 'HEAD' ? 2 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const res = await fetchWithTimeout(url, init);
+      if (
+        attempt < maxAttempts &&
+        (res.status === 502 || res.status === 503 || res.status === 504)
+      ) {
+        await new Promise((r) => setTimeout(r, 2500));
+        continue;
+      }
+      return res;
+    } catch (err: unknown) {
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 2500));
+        continue;
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new ApiError(
+          'Backend request timed out while connecting. If the server was sleeping, please try again in a few seconds.',
+          0
+        );
+      }
+      throw new ApiError(
+        'Network connection failed. The backend service may be waking up or temporarily unavailable.',
+        0
+      );
+    }
+  }
+  throw new ApiError('Backend temporarily unavailable.', 0);
+}
+
 async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
@@ -80,12 +172,15 @@ async function apiRequest<T>(
   if (validToken) {
     headers.Authorization = `Bearer ${validToken}`;
   }
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetchResilient(`${API_BASE}${path}`, {
     ...options,
     headers,
   });
   if (!response.ok) {
-    let detail = `Request failed (${response.status})`;
+    let detail =
+      response.status >= 500
+        ? `Backend temporarily unavailable (${response.status}). Please retry shortly.`
+        : `Request failed (${response.status})`;
     try {
       const payload = await response.json();
       if (typeof payload?.detail === 'string') {
@@ -393,11 +488,11 @@ export const retryAdminNotification = (
   );
 
 export async function downloadExcelReport(token: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/admin/reports/excel`, {
+  const res = await fetchResilient(`${API_BASE}/api/admin/reports/excel`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) {
-    throw new Error(`Could not download Excel report (${res.status})`);
+    throw new ApiError(`Could not download Excel report (${res.status})`, res.status);
   }
   const blob = await res.blob();
   const disposition = res.headers.get('content-disposition') || '';

@@ -15,6 +15,7 @@ import {
 import {
   API_BASE,
   ApiError,
+  FALLBACK_PRODUCT_IMAGE,
   fetchCustomerProfile,
   fetchHealth,
   fetchProducts,
@@ -23,6 +24,7 @@ import {
   logoutUser,
   normalizeToken,
   placeOrderApi,
+  resolveAssetUrl,
 } from './api';
 import { AccountView } from './components/AccountView';
 import { AdminView } from './components/AdminView';
@@ -121,9 +123,13 @@ export default function App() {
         health.status === 'ok' ? 'System operational' : 'Degraded connectivity'
       );
       setApiError('');
-    } catch {
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Backend temporarily unavailable or waking up.';
       setApiError(
-        `Cannot reach OrderFlow API at ${API_BASE}. Ensure Docker services are running.`
+        `${msg} (${API_BASE})`
       );
     } finally {
       setLoading(false);
@@ -549,7 +555,15 @@ export default function App() {
               ×
             </button>
             <div className="details-image">
-              <img src={selectedProduct.image_url} alt={selectedProduct.name} />
+              <img
+                src={resolveAssetUrl(selectedProduct.image_url)}
+                alt={selectedProduct.name}
+                onError={(e) => {
+                  if (e.currentTarget.src !== FALLBACK_PRODUCT_IMAGE) {
+                    e.currentTarget.src = FALLBACK_PRODUCT_IMAGE;
+                  }
+                }}
+              />
             </div>
             <div className="details-content">
               <span className="tag">{selectedProduct.category}</span>

@@ -1,5 +1,5 @@
 import { Package, ShoppingBag, Sparkles } from 'lucide-react';
-import { formatMoney } from '../api';
+import { FALLBACK_PRODUCT_IMAGE, formatMoney, resolveAssetUrl } from '../api';
 import type { Product } from '../types';
 
 export const PRODUCT_DETAILS: Record<
@@ -105,7 +105,16 @@ export function StorefrontView({
               onClick={() => onSelectProduct(p)}
             >
               <div className="product-art">
-                <img src={p.image_url} alt={p.name} loading="lazy" />
+                <img
+                  src={resolveAssetUrl(p.image_url)}
+                  alt={p.name}
+                  loading="lazy"
+                  onError={(e) => {
+                    if (e.currentTarget.src !== FALLBACK_PRODUCT_IMAGE) {
+                      e.currentTarget.src = FALLBACK_PRODUCT_IMAGE;
+                    }
+                  }}
+                />
               </div>
               <div className="product-meta-row">
                 <span className="tag">{p.category}</span>
